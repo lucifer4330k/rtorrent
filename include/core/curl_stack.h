@@ -6,6 +6,7 @@
 
 #include <deque>
 #include <string>
+#include <unordered_map>
 
 #include <torrent/utils/priority_queue_default.h>
 
@@ -134,6 +135,8 @@ private:
   bool process_done_handle();
 
   void* m_handle;
+
+  std::unordered_map<void*, CurlGet*> m_handle_map;
 
   unsigned int m_active{ 0 };
   unsigned int m_maxActive{ 32 };

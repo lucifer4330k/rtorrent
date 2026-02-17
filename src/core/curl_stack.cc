@@ -88,18 +88,20 @@ CurlStack::process_done_handle() {
       "CurlStack::receive_action() msg->msg != CURLMSG_DONE.");
 
   if (msg->data.result == CURLE_COULDNT_RESOLVE_HOST) {
-    iterator itr = std::find_if(begin(), end(), [msg](CurlGet* g) {
-      return msg->easy_handle == g->handle();
-    });
+    auto itr = m_handle_map.find(msg->easy_handle);
 
-    if (itr == end())
+    if (itr == m_handle_map.end())
       throw torrent::internal_error(
         "Could not find CurlGet when calling CurlStack::receive_action.");
 
-    if (!(*itr)->is_using_ipv6()) {
-      (*itr)->retry_ipv6();
+    CurlGet* get = itr->second;
 
-      if (curl_multi_add_handle((CURLM*)m_handle, (*itr)->handle()) > 0)
+    if (!get->is_using_ipv6()) {
+      m_handle_map.erase(get->handle());
+      get->retry_ipv6();
+      m_handle_map[get->handle()] = get;
+
+      if (curl_multi_add_handle((CURLM*)m_handle, get->handle()) > 0)
         throw torrent::internal_error("Error calling curl_multi_add_handle.");
     }
 
@@ -115,17 +117,18 @@ CurlStack::process_done_handle() {
 
 void
 CurlStack::transfer_done(void* handle, const char* msg) {
-  iterator itr = std::find_if(
-    begin(), end(), [handle](CurlGet* g) { return handle == g->handle(); });
+  auto itr = m_handle_map.find(handle);
 
-  if (itr == end())
+  if (itr == m_handle_map.end())
     throw torrent::internal_error(
       "Could not find CurlGet with the right easy_handle.");
 
+  CurlGet* get = itr->second;
+
   if (msg == nullptr)
-    (*itr)->trigger_done();
+    get->trigger_done();
   else
-    (*itr)->trigger_failed(msg);
+    get->trigger_failed(msg);
 }
 
 void
@@ -169,6 +172,7 @@ CurlStack::add_get(CurlGet* get) {
   curl_easy_setopt(get->handle(), CURLOPT_DNS_CACHE_TIMEOUT, m_dns_timeout);
 
   base_type::push_back(get);
+  m_handle_map[get->handle()] = get;
 
   if (m_active >= m_maxActive)
     return;
@@ -188,6 +192,7 @@ CurlStack::remove_get(CurlGet* get) {
     throw torrent::internal_error(
       "Could not find CurlGet when calling CurlStack::remove.");
 
+  m_handle_map.erase(get->handle());
   base_type::erase(itr);
 
   // The CurlGet object was never activated, so we just skip this one.
