@@ -213,10 +213,13 @@ DownloadStore::get_formated_entries() {
 
 bool
 DownloadStore::is_correct_format(const std::string& f) {
-  if (f.size() != 48 || f.substr(40) != ".torrent")
+  if (f.size() != 48 || f.compare(40, 8, ".torrent") != 0)
     return false;
 
-  for (std::string::const_iterator itr = f.begin(); itr != f.end() - 8; ++itr)
+  std::string::const_iterator itr = f.begin();
+  std::string::const_iterator last = f.end() - 8;
+
+  for (; itr != last; ++itr)
     if (!(*itr >= '0' && *itr <= '9') && !(*itr >= 'A' && *itr <= 'F'))
       return false;
 
