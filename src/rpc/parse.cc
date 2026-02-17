@@ -332,17 +332,17 @@ convert_list_to_string(torrent::Object::list_const_iterator first,
     else
       dest += '"';
 
-    std::string::size_type quoteItr = dest.size();
-    dest += first->as_string();
+    const std::string& src = first->as_string();
 
     // Finding a quote inside the string should be relatively rare, so
     // use something that is fast in the general case and ignore the
     // cost of the unusual one.
-    while (quoteItr != dest.size()) {
-      if (dest[quoteItr] == '"' || dest[quoteItr] == '\\')
-        dest.insert(quoteItr++, 1, '\\');
+    dest.reserve(dest.size() + src.size() + 2);
 
-      quoteItr++;
+    for (char c : src) {
+      if (c == '"' || c == '\\')
+        dest.push_back('\\');
+      dest.push_back(c);
     }
 
     dest += '"';
@@ -366,8 +366,24 @@ convert_list_to_command(torrent::Object::list_const_iterator first,
 
   // We should only escape backslash, not quote here as the string
   // will start with the command name which isn't quoted.
-  while ((quoteItr = dest.find('\\', quoteItr + 1)) != std::string::npos)
-    dest.insert(quoteItr++, 1, '\\');
+  std::string::size_type needed = dest.size();
+  for (std::string::size_type i = quoteItr + 1; i < dest.size(); ++i) {
+    if (dest[i] == '\\')
+      needed++;
+  }
+
+  if (needed > dest.size()) {
+    std::string temp;
+    temp.reserve(needed);
+    temp.append(dest, 0, quoteItr + 1);
+
+    for (std::string::size_type i = quoteItr + 1; i < dest.size(); ++i) {
+      if (dest[i] == '\\')
+        temp.push_back('\\');
+      temp.push_back(dest[i]);
+    }
+    dest = std::move(temp);
+  }
 
   while (first != last) {
     if (!first->is_string())
@@ -376,17 +392,17 @@ convert_list_to_command(torrent::Object::list_const_iterator first,
 
     dest += ",\"";
 
-    std::string::size_type quoteItr = dest.size();
-    dest += first->as_string();
+    const std::string& src = first->as_string();
 
     // Finding a quote inside the string should be relatively rare, so
     // use something that is fast in the general case and ignore the
     // cost of the unusual one.
-    while (quoteItr != dest.size()) {
-      if (dest[quoteItr] == '"' || dest[quoteItr] == '\\')
-        dest.insert(quoteItr++, 1, '\\');
+    dest.reserve(dest.size() + src.size() + 2);
 
-      quoteItr++;
+    for (char c : src) {
+      if (c == '"' || c == '\\')
+        dest.push_back('\\');
+      dest.push_back(c);
     }
 
     dest += '"';
