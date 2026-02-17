@@ -73,3 +73,14 @@ TEST_F(CommandDynamicTest, test_old_style) {
   ASSERT_TRUE(rpc::commands.call_command("test_old_style.4", torrent::Object())
                 .as_string() == "test.3");
 }
+
+TEST_F(CommandDynamicTest, test_empty_command) {
+  rpc::commands.call_command(
+    "method.insert.simple", rpc::create_object_list("test_empty.1"));
+
+  torrent::Object result = rpc::commands.call_command("test_empty.1", torrent::Object());
+  ASSERT_TRUE(result.type() == torrent::Object::TYPE_NONE);
+
+  torrent::Object stored = rpc::commands.call_command("method.get", "test_empty.1");
+  ASSERT_TRUE(stored.type() == torrent::Object::TYPE_NONE);
+}
