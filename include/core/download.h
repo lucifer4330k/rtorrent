@@ -65,11 +65,8 @@ public:
     return is_active() && is_done();
   }
 
-  // FIXME: Fixed a bug in libtorrent that caused is_hash_checked to
-  // return true when the torrent is closed. Remove this redundant
-  // test in the next milestone.
   bool is_hash_checked() const {
-    return is_open() && m_download.is_hash_checked();
+    return m_download.is_hash_checked();
   }
   bool is_hash_checking() const {
     return m_download.is_hash_checking();
