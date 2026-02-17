@@ -59,9 +59,9 @@ Directory::update(int flags) {
 #endif
 
 #ifdef DIRENT_NAMLEN_EXISTS_FOOBAR
-    itr->d_name = std::string(entry->d_name, entry->d_name + entry->d_namlen);
+    itr->d_name.assign(entry->d_name, entry->d_namlen);
 #else
-    itr->d_name   = std::string(entry->d_name);
+    itr->d_name = entry->d_name;
 #endif
   }
 
