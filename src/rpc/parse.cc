@@ -169,10 +169,14 @@ const char*
 parse_object(const char*      first,
              const char*      last,
              torrent::Object* dest,
-             bool (*delim)(const char)) {
+             bool (*delim)(const char),
+             int depth) {
+  if (depth > 64)
+    throw torrent::input_error("Recursion depth exceeded.");
+
   if (*first == '{') {
     *dest = torrent::Object::create_list();
-    first = parse_list(first + 1, last, dest, &parse_is_delim_block);
+    first = parse_list(first + 1, last, dest, &parse_is_delim_block, depth + 1);
     first = parse_skip_wspace(first, last);
 
     if (first == last || *first != '}')
@@ -182,18 +186,18 @@ parse_object(const char*      first,
   }
 
   if (*first == '(') {
-    int32_t depth = 1;
+    int32_t paren_depth = 1;
 
     while (first + 1 != last && *(first + 1) == '(') {
       first++;
-      depth++;
+      paren_depth++;
     }
 
-    if (depth > 3)
+    if (paren_depth > 3)
       throw torrent::input_error("Max 3 parantheses per object allowed.");
 
     *dest = torrent::Object::create_dict_key();
-    dest->set_flags(torrent::Object::flag_function << (depth - 1));
+    dest->set_flags(torrent::Object::flag_function << (paren_depth - 1));
 
     first =
       parse_string(first + 1, last, &dest->as_dict_key(), &parse_is_delim_func);
@@ -205,17 +209,17 @@ parse_object(const char*      first,
     if (*first == ',') {
       // This will always create a list even for single argument functions...
       dest->as_dict_obj() = torrent::Object::create_list();
-      first =
-        parse_list(first + 1, last, &dest->as_dict_obj(), &parse_is_delim_func);
+      first               = parse_list(
+        first + 1, last, &dest->as_dict_obj(), &parse_is_delim_func, depth + 1);
       first = parse_skip_wspace(first, last);
     }
 
-    while (depth != 0 && first != last && *first == ')') {
+    while (paren_depth != 0 && first != last && *first == ')') {
       first++;
-      depth--;
+      paren_depth--;
     }
 
-    if (depth != 0)
+    if (paren_depth != 0)
       throw torrent::input_error("Parantheses mismatch.");
 
     return first;
@@ -234,7 +238,8 @@ const char*
 parse_list(const char*      first,
            const char*      last,
            torrent::Object* dest,
-           bool (*delim)(const char)) {
+           bool (*delim)(const char),
+           int depth) {
   if (!dest->is_list())
     throw torrent::internal_error("parse_list(...) !dest->is_list().");
 
@@ -242,7 +247,7 @@ parse_list(const char*      first,
     torrent::Object tmp;
 
     first = parse_skip_wspace(first, last);
-    first = parse_object(first, last, &tmp, delim);
+    first = parse_object(first, last, &tmp, delim, depth);
     first = parse_skip_wspace(first, last);
 
     dest->as_list().push_back(tmp);
@@ -262,7 +267,7 @@ parse_whole_list(const char*      first,
                  torrent::Object* dest,
                  bool (*delim)(const char)) {
   first = parse_skip_wspace(first, last);
-  first = parse_object(first, last, dest, delim);
+  first = parse_object(first, last, dest, delim, 0);
   first = parse_skip_wspace(first, last);
 
   if (first != last && parse_is_seperator(*first)) {
@@ -270,7 +275,7 @@ parse_whole_list(const char*      first,
     tmp.swap(*dest);
 
     dest->as_list().push_back(tmp);
-    first = parse_list(++first, last, dest, delim);
+    first = parse_list(++first, last, dest, delim, 0);
   }
 
   return first;
