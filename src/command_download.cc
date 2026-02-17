@@ -424,23 +424,35 @@ f_multicall(core::Download* download, const torrent::Object::list_type& args) {
   else
     use_regex = false;
 
+  std::vector<std::regex> compiled_regexes;
+  if (use_regex) {
+    for (const auto& pattern : regex_list) {
+      try {
+        compiled_regexes.emplace_back(pattern);
+      } catch (const std::regex_error& e) {
+        control->core()->push_log_std("regex_error: " + std::string(e.what()));
+      }
+    }
+  }
+
   for (torrent::FileList::const_iterator itr  = download->file_list()->begin(),
                                          last = download->file_list()->end();
        itr != last;
        itr++) {
     if (use_regex &&
-        std::find_if(
-          regex_list.begin(), regex_list.end(), [itr](std::string pattern) {
-            bool isAMatch = false;
-            try {
-              std::regex re(pattern);
-              isAMatch = std::regex_match((*itr)->path()->as_string(), re);
-            } catch (const std::regex_error& e) {
-              control->core()->push_log_std("regex_error: " +
-                                            std::string(e.what()));
-            }
-            return isAMatch;
-          }) == regex_list.end())
+        std::find_if(compiled_regexes.begin(),
+                     compiled_regexes.end(),
+                     [itr](const std::regex& re) {
+                       bool isAMatch = false;
+                       try {
+                         isAMatch =
+                           std::regex_match((*itr)->path()->as_string(), re);
+                       } catch (const std::regex_error& e) {
+                         control->core()->push_log_std("regex_match error: " +
+                                                       std::string(e.what()));
+                       }
+                       return isAMatch;
+                     }) == compiled_regexes.end())
       continue;
 
     torrent::Object::list_type& row =
