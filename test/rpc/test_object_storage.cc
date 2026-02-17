@@ -94,3 +94,67 @@ TEST_F(ObjectStorageTest, test_access) {
 
   // Test string from raw and normal, list, etc.
 }
+
+TEST_F(ObjectStorageTest, test_multi_key) {
+  const char* key = "multi_1";
+  m_storage.insert(key, torrent::Object(), rpc::object_storage::flag_multi_type);
+
+  torrent::Object val("sub_val");
+  // set_multi_key_obj takes raw_string.
+  m_storage.set_multi_key_obj(torrent::raw_string::from_c_str(key), "sub_key", val);
+
+  ASSERT_TRUE(m_storage.has_multi_key(torrent::raw_string::from_c_str(key), "sub_key"));
+
+  const torrent::Object& obj = m_storage.get_c_str(key);
+  ASSERT_TRUE(obj.has_key("sub_key"));
+  ASSERT_TRUE(obj.as_map().at("sub_key").as_string() == "sub_val");
+
+  m_storage.erase_multi_key(torrent::raw_string::from_c_str(key), "sub_key");
+  ASSERT_FALSE(m_storage.has_multi_key(torrent::raw_string::from_c_str(key), "sub_key"));
+
+  // Test inserting with wrong flags for rlookup
+  ASSERT_CATCH_INPUT_ERROR({
+      m_storage.insert("bad_rlookup", torrent::Object(), rpc::object_storage::flag_multi_type | rpc::object_storage::flag_rlookup);
+  });
+}
+
+TEST_F(ObjectStorageTest, test_rlookup) {
+  const char* r_key = "multi_rlookup";
+  m_storage.insert(r_key, torrent::Object(), rpc::object_storage::flag_multi_type | rpc::object_storage::flag_rlookup | rpc::object_storage::flag_static);
+
+  // set_multi_key_obj
+  m_storage.set_multi_key_obj(torrent::raw_string::from_c_str(r_key), "cmd_1", torrent::Object("val_1"));
+
+  ASSERT_TRUE(m_storage.has_multi_key(torrent::raw_string::from_c_str(r_key), "cmd_1"));
+
+  torrent::Object::list_type list = m_storage.rlookup_list("cmd_1");
+  ASSERT_TRUE(list.size() == 1);
+  ASSERT_TRUE(list[0].as_string() == r_key);
+
+  const char* r_key2 = "multi_rlookup_2";
+  m_storage.insert(r_key2, torrent::Object(), rpc::object_storage::flag_multi_type | rpc::object_storage::flag_rlookup | rpc::object_storage::flag_static);
+  m_storage.set_multi_key_obj(torrent::raw_string::from_c_str(r_key2), "cmd_1", torrent::Object("val_2"));
+
+  list = m_storage.rlookup_list("cmd_1");
+  ASSERT_TRUE(list.size() == 2);
+
+  bool found_1 = false;
+  bool found_2 = false;
+  for (const auto& item : list) {
+      if (item.as_string() == r_key) found_1 = true;
+      if (item.as_string() == r_key2) found_2 = true;
+  }
+  ASSERT_TRUE(found_1);
+  ASSERT_TRUE(found_2);
+
+  m_storage.erase_multi_key(torrent::raw_string::from_c_str(r_key), "cmd_1");
+  list = m_storage.rlookup_list("cmd_1");
+  ASSERT_TRUE(list.size() == 1);
+  ASSERT_TRUE(list[0].as_string() == r_key2);
+
+  m_storage.rlookup_clear("cmd_1");
+  list = m_storage.rlookup_list("cmd_1");
+  ASSERT_TRUE(list.empty());
+
+  ASSERT_FALSE(m_storage.has_multi_key(torrent::raw_string::from_c_str(r_key2), "cmd_1"));
+}
