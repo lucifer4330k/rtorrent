@@ -107,10 +107,25 @@ else()
   if(GTest_FOUND AND Threads_FOUND)
     enable_testing()
     file(GLOB_RECURSE RTORRENT_TEST_SRCS "${PROJECT_SOURCE_DIR}/test/*.cc")
+    list(REMOVE_ITEM RTORRENT_TEST_SRCS "${PROJECT_SOURCE_DIR}/test/utils/test_file_status_cache.cc")
     add_executable(rtorrent_test ${RTORRENT_TEST_SRCS})
     find_package(Threads REQUIRED)
     include_directories(${GTEST_INCLUDE_DIRS})
     target_link_libraries(rtorrent_test rtorrent_common ${GTEST_LIBRARIES} Threads::Threads)
     gtest_discover_tests(rtorrent_test)
+
+    # Unit test for FileStatusCache with mocks
+    add_executable(test_file_status_cache
+      test/utils/test_file_status_cache.cc
+      src/utils/file_status_cache.cc
+      test/main.cc
+    )
+    target_include_directories(test_file_status_cache PRIVATE
+      ${PROJECT_SOURCE_DIR}/test/mocks
+      ${PROJECT_SOURCE_DIR}/include
+      ${GTEST_INCLUDE_DIRS}
+    )
+    target_link_libraries(test_file_status_cache ${GTEST_LIBRARIES} Threads::Threads)
+    gtest_discover_tests(test_file_status_cache)
   endif()
 endif()
