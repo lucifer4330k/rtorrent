@@ -101,12 +101,14 @@ const char*
 parse_object(const char*      first,
              const char*      last,
              torrent::Object* dest,
-             bool (*delim)(const char) = &parse_is_delim_default);
+             bool (*delim)(const char) = &parse_is_delim_default,
+             int depth                 = 0);
 const char*
 parse_list(const char*      first,
            const char*      last,
            torrent::Object* dest,
-           bool (*delim)(const char) = &parse_is_delim_default);
+           bool (*delim)(const char) = &parse_is_delim_default,
+           int depth                 = 0);
 const char*
 parse_whole_list(const char*      first,
                  const char*      last,
