@@ -55,8 +55,7 @@ system_method_generate_command2(torrent::Object*                     object,
                                 torrent::Object::list_const_iterator first,
                                 torrent::Object::list_const_iterator last) {
   if (first == last) {
-    // TODO: Use empty object.
-    *object = "";
+    *object = torrent::Object();
     return;
   }
 
