@@ -556,8 +556,8 @@ RpcXml::initialize() {
   xmlrpc_env_init((xmlrpc_env*)m_env);
   m_registry = xmlrpc_registry_new((xmlrpc_env*)m_env);
 
-  xmlrpc_limit_set(XMLRPC_XML_SIZE_LIMIT_ID,
-                   std::numeric_limits<size_t>::max());
+  // Set the XML size limit to 64MB to prevent memory exhaustion attacks.
+  xmlrpc_limit_set(XMLRPC_XML_SIZE_LIMIT_ID, 64 * 1024 * 1024);
   xmlrpc_registry_set_dialect(
     (xmlrpc_env*)m_env, (xmlrpc_registry*)m_registry, xmlrpc_dialect_i8);
 }
