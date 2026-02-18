@@ -3,10 +3,13 @@
 
 #include "thread_base.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <iterator>
+#include <mutex>
 #include <signal.h>
 #include <torrent/exceptions.h>
 #include <torrent/torrent.h>
@@ -27,15 +30,14 @@ public:
   static constexpr unsigned int max_size = 32;
 
   thread_queue_hack() {
-    std::memset(this, 0, sizeof(thread_queue_hack));
+    std::fill(std::begin(m_queue), std::end(m_queue), nullptr);
   }
 
   void lock() {
-    while (!__sync_bool_compare_and_swap(&m_lock, 0, 1))
-      usleep(0);
+    m_mutex.lock();
   }
   void unlock() {
-    __sync_bool_compare_and_swap(&m_lock, 1, 0);
+    m_mutex.unlock();
   }
 
   iterator begin() {
@@ -57,10 +59,12 @@ public:
   void push_back(value_type v) {
     iterator itr = end_and_lock();
 
-    if (itr == max_capacity())
+    if (itr == max_capacity()) {
+      unlock();
       throw torrent::internal_error("Overflowed thread_queue.");
+    }
 
-    __sync_bool_compare_and_swap(itr, nullptr, v);
+    *itr = v;
     unlock();
   }
 
@@ -76,12 +80,12 @@ public:
   }
 
   void clear_and_unlock() {
-    std::memset(this, 0, sizeof(thread_queue_hack));
-    __sync_synchronize();
+    std::fill(std::begin(m_queue), std::end(m_queue), nullptr);
+    m_mutex.unlock();
   }
 
 private:
-  int        m_lock;
+  std::mutex m_mutex;
   value_type m_queue[max_size + 1];
 };
 
